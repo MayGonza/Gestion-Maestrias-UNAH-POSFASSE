@@ -1024,6 +1024,54 @@
       return estudiante;
     },
 
+    // Actualizar datos completos del expediente de un estudiante
+    updateEstudiante: async function (estId, updatedData, updatedList) {
+      if (updatedData.indicePregrado !== undefined && Number(updatedData.indicePregrado) < 70) {
+        throw new Error("El índice académico debe ser de al menos 70.00% mínimo.");
+      }
+
+      const payload = {
+        ...updatedData,
+        id: estId,
+        recuperadoDeBitacora: false,
+        fechaActualizacion: new Date().toISOString()
+      };
+
+      // 1. Guardar en LocalStorage
+      try {
+        if (Array.isArray(updatedList)) {
+          localStorage.setItem('posface_estudiantes_data', JSON.stringify(updatedList));
+        }
+      } catch (e) {
+        console.warn("Error guardando actualización en localStorage:", e);
+      }
+
+      // 2. Actualizar en Firestore Cloud
+      if (this.isCloudActive() && dbInstance) {
+        try {
+          await dbInstance.collection('estudiantes').doc(estId).set(payload, { merge: true });
+          console.log(`%c✓ Expediente ${estId} actualizado en Firestore Cloud`, "color: #059669; font-weight: bold;");
+        } catch (err) {
+          console.error("Error actualizando expediente en Firestore:", err);
+          throw err;
+        }
+      }
+
+      // 3. Registrar en Bitácora
+      try {
+        const nom = `${payload.nombres || ''} ${payload.apellidos || ''}`.trim() || 'Estudiante';
+        const doc = payload.dni || 'Sin DNI';
+        const prog = payload.maestriaId || 'Posgrado';
+        const cta = payload.cuentaUNAH || 'Pendiente';
+        await this.logActivity(
+          "Edición de Expediente",
+          `Expediente actualizado: ${nom} | DNI: ${doc} | Cuenta: ${cta} | Programa: ${prog} | ID: ${estId}`
+        );
+      } catch (e) { }
+
+      return payload;
+    },
+
     // Actualizar estado de estudiante
     updateEstadoEstudiante: async function (estId, nuevoEstado, updatedList, datosEstudiante) {
       // Guardar en LocalStorage

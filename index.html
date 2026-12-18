@@ -20,7 +20,7 @@
     rel="stylesheet">
 
   <!-- Estilos del Sistema Institucional -->
-  <link rel="stylesheet" href="css/styles.css?v=4.0">
+  <link rel="stylesheet" href="css/styles.css?v=4.1">
 </head>
 
 <body class="not-logged-in">
@@ -743,6 +743,7 @@
                     <option value="Inicio de Sesión">Inicios de Sesión</option>
                     <option value="Cierre de Sesión">Cierres de Sesión</option>
                     <option value="Inscripción de Aspirante">Inscripciones de Aspirante</option>
+                    <option value="Edición de Expediente">Ediciones de Expediente</option>
                     <option value="Eliminación de Estudiante">Eliminaciones de Estudiante</option>
                     <option value="Actualización de Estado">Actualizaciones de Estado</option>
                     <option value="Cambio de Contraseña">Cambios de Contraseña</option>
@@ -1031,6 +1032,14 @@
       </div>
       <div style="display: flex; gap: 8px; align-items: center;">
         <button class="btn btn-outline btn-modal-cancel">Cerrar</button>
+        <button class="btn btn-gold" id="btnEditarExpedienteActual" title="Editar y completar datos del expediente">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+          </svg>
+          <span>Editar Expediente</span>
+        </button>
         <button class="btn btn-primary" id="btnImprimirExpediente">
           <svg viewBox="0 0 24 24">
             <polyline points="6 9 6 2 18 2 18 9"></polyline>
@@ -1327,6 +1336,241 @@
   </div>
 
   <!-- =========================================================================
+     MODAL 2B: EDITAR EXPEDIENTE DE ESTUDIANTE / ASPIRANTE
+     ========================================================================= -->
+  <div class="modal-backdrop" id="modalEditarEstudiante">
+    <div class="modal-box" style="max-width: 680px;">
+
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <img src="logo-unah.png" alt="UNAH" class="modal-logo-img">
+          <div>
+            <h3>Editar Expediente del Estudiante</h3>
+            <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px;">Actualización y completado de datos oficiales POSFACE · UNAH</p>
+          </div>
+        </div>
+        <button class="btn-close-modal">&times;</button>
+      </div>
+
+      <form id="formEditarEstudiante">
+        <input type="hidden" id="editEstId">
+        <div class="modal-body">
+
+          <div id="editEstAlertaRecuperado"
+            style="display: none; background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 0.8rem; color: #92400e;">
+            <strong>ℹ️ Datos pendientes de completar:</strong> Este expediente fue recuperado desde la bitácora. Puedes completar su correo, teléfono, procedencia, universidad e índice exacto y guardar los cambios.
+          </div>
+
+          <!-- SECCIÓN 1: IDENTIFICACIÓN Y CONTACTO -->
+          <div class="form-section-divider"
+            style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:0.8rem;color:var(--unah-navy);border-bottom:2px solid var(--unah-navy-light, #e2e8f0);padding-bottom:8px;margin-bottom:16px;">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            <span>1. Datos Personales y de Contacto</span>
+          </div>
+
+          <div class="form-grid">
+
+            <div class="form-group">
+              <label class="form-label" for="editEstCuenta">No. de Cuenta UNAH</label>
+              <input type="text" class="form-input" id="editEstCuenta" placeholder="ej. 20241004521 o Pendiente">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="editEstDni">DNI / Documento de Identificación *</label>
+              <input type="text" class="form-input" id="editEstDni" placeholder="ej. 0801-1996-01234" required>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="editEstNombres">Nombres Completos *</label>
+              <input type="text" class="form-input" id="editEstNombres" required>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="editEstApellidos">Apellidos Completos *</label>
+              <input type="text" class="form-input" id="editEstApellidos" required>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="editEstCorreo">Correo Electrónico</label>
+              <input type="email" class="form-input" id="editEstCorreo" placeholder="ej. aspirante@correo.com">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="editEstTelefono">Teléfono Celular / WhatsApp</label>
+              <input type="text" class="form-input" id="editEstTelefono" placeholder="+504 9999-9999">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="editEstDepartamento">Departamento de Procedencia</label>
+              <select class="form-select" id="editEstDepartamento">
+                <option value="Por confirmar">Por confirmar</option>
+                <option value="Francisco Morazán">Francisco Morazán</option>
+                <option value="Cortés">Cortés</option>
+                <option value="Atlántida">Atlántida</option>
+                <option value="Choluteca">Choluteca</option>
+                <option value="Comayagua">Comayagua</option>
+                <option value="Copán">Copán</option>
+                <option value="El Paraíso">El Paraíso</option>
+                <option value="Intibucá">Intibucá</option>
+                <option value="Islas de la Bahía">Islas de la Bahía</option>
+                <option value="La Paz">La Paz</option>
+                <option value="Lempira">Lempira</option>
+                <option value="Ocotepeque">Ocotepeque</option>
+                <option value="Olancho">Olancho</option>
+                <option value="Santa Bárbara">Santa Bárbara</option>
+                <option value="Valle">Valle</option>
+                <option value="Yoro">Yoro</option>
+                <option value="Colón">Colón</option>
+                <option value="Gracias a Dios">Gracias a Dios</option>
+                <option value="Extranjero / Internacional">Extranjero / Internacional</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="editEstCiudad">Ciudad / Municipio de Residencia</label>
+              <input type="text" class="form-input" id="editEstCiudad" placeholder="ej. Tegucigalpa, San Pedro Sula...">
+            </div>
+
+          </div>
+
+          <!-- SECCIÓN 2: ANTECEDENTES ACADÉMICOS -->
+          <div class="form-section-divider"
+            style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:0.8rem;color:var(--unah-navy);border-bottom:2px solid var(--unah-navy-light, #e2e8f0);padding-bottom:8px;margin:16px 0;">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+              <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
+            </svg>
+            <span>2. Antecedentes Académicos (Pregrado)</span>
+          </div>
+
+          <div class="form-grid">
+
+            <div class="form-group col-span-2">
+              <label class="form-label" for="editEstUniversidad">Universidad de Egreso de Pregrado</label>
+              <select class="form-select" id="editEstUniversidad">
+                <option value="Por confirmar">Por confirmar</option>
+                <option value="UNAH - Universidad Nacional Autónoma de Honduras">UNAH - Universidad Nacional Autónoma de Honduras</option>
+                <option value="UNITEC - Universidad Tecnológica Centroamericana">UNITEC - Universidad Tecnológica Centroamericana</option>
+                <option value="CEUTEC - Centro Universitario Tecnológico">CEUTEC - Centro Universitario Tecnológico</option>
+                <option value="UTH - Universidad Tecnológica de Honduras">UTH - Universidad Tecnológica de Honduras</option>
+                <option value="UPNFM - Univ. Pedagógica Nacional Francisco Morazán">UPNFM - Univ. Pedagógica Nacional Francisco Morazán</option>
+                <option value="UNICAH - Universidad Católica de Honduras">UNICAH - Universidad Católica de Honduras</option>
+                <option value="USAP - Universidad de San Pedro Sula">USAP - Universidad de San Pedro Sula</option>
+                <option value="UJCV - Universidad José Cecilio del Valle">UJCV - Universidad José Cecilio del Valle</option>
+                <option value="UNAG - Univ. Nacional de Agricultura">UNAG - Univ. Nacional de Agricultura</option>
+                <option value="Universidad Extranjera / Internacional">Universidad Extranjera / Internacional</option>
+              </select>
+            </div>
+
+            <div class="form-group col-span-2" id="boxEditEstTituloValidado"
+              style="display: none; background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 8px; padding: 12px 14px;">
+              <label class="form-label" for="editEstTituloValidadoUNAH" style="color: #92400e; font-weight: 700;">
+                ⚖️ Validación e Incorporación del Título por la UNAH (DES)
+              </label>
+              <select class="form-select" id="editEstTituloValidadoUNAH" style="background: #ffffff; border-color: #f59e0b;">
+                <option value="Si">✓ Sí: Título Validado e Incorporado por la UNAH</option>
+                <option value="En Tramite">⏳ En Trámite de Incorporación ante la UNAH / DES</option>
+                <option value="No">⚠️ No: Pendiente de Trámite de Incorporación</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="editEstIndicePregrado">Índice Académico de Pregrado (%) *</label>
+              <div style="position: relative;">
+                <input type="number" step="0.01" min="70" max="100" class="form-input" id="editEstIndicePregrado"
+                  placeholder="ej. 82.50" required style="padding-right: 32px;">
+                <span style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-weight: 700; color: var(--text-muted);">%</span>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="editEstCarreraPrevia">Título / Carrera de Pregrado</label>
+              <input type="text" class="form-input" id="editEstCarreraPrevia" placeholder="ej. Lic. en Administración, Economía...">
+            </div>
+
+          </div>
+
+          <!-- SECCIÓN 3: PROGRAMA DE POSGRADO Y ESTADO -->
+          <div class="form-section-divider"
+            style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:0.8rem;color:var(--unah-navy);border-bottom:2px solid var(--unah-navy-light, #e2e8f0);padding-bottom:8px;margin:16px 0;">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+              <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+            </svg>
+            <span>3. Programa de Posgrado, Modalidad y Estado</span>
+          </div>
+
+          <div class="form-grid">
+
+            <div class="form-group col-span-2">
+              <label class="form-label" for="editEstMaestria">Programa de Posgrado POSFACE *</label>
+              <select class="form-select" id="editEstMaestria" required>
+                <optgroup label="Posdoctorado (1)">
+                  <option value="M-POSDOC">POS-PDE-10 - Posdoctorado en Desarrollo Económico, Innovación y Gestión Empresarial</option>
+                </optgroup>
+                <optgroup label="Doctorados (2)">
+                  <option value="M-DCE">POS-DCE-08 - Doctorado en Ciencias Económicas</option>
+                  <option value="M-DDE">POS-DDE-09 - Doctorado en Dirección Empresarial</option>
+                </optgroup>
+                <optgroup label="Maestrías (7)">
+                  <option value="M-MAE">POS-MAE-01 - Maestría en Administración de Empresas</option>
+                  <option value="M-MDNI">POS-MDNI-02 - Maestría en Dirección de Negocios Internacionales</option>
+                  <option value="M-MDP">POS-MDP-03 - Maestría en Dirección de Proyectos</option>
+                  <option value="M-MGI">POS-GI-04 - Maestría en Gestión Informática</option>
+                  <option value="M-MME">POS-MME-05 - Maestría en Mercadotecnia Estratégica y Gestión Comercial</option>
+                  <option value="M-MMIES">POS-MIES-06 - Maestría en Metodologías de la Investigación Económica y Social</option>
+                  <option value="M-MCAF">POS-CAF-07 - Maestría en Ciencias Actuariales y Financieras</option>
+                </optgroup>
+                <optgroup label="Formación Continua y Educación Empresarial (2)">
+                  <option value="M-BTC">POS-BTC-11 - Centro de Formación Empresarial, Business Training Center (UNAH-BTC)</option>
+                  <option value="M-DIP-ACT">POS-DAC-12 - Diplomado en Valuación Actuarial de Seguros y Riesgos Financieros</option>
+                </optgroup>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="editEstModalidad">Modalidad *</label>
+              <select class="form-select" id="editEstModalidad" required>
+                <option value="Presencial">Presencial</option>
+                <option value="Virtual">Virtual</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="editEstEstado">Estado Académico *</label>
+              <select class="form-select" id="editEstEstado" required>
+                <option value="Activo">Activo</option>
+                <option value="En Tesis">En Tesis</option>
+                <option value="Egresado">Egresado</option>
+                <option value="Graduado">Graduado</option>
+                <option value="Inactivo">Inactivo</option>
+              </select>
+            </div>
+
+          </div>
+
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline btn-modal-cancel">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btnGuardarEdicionEstudiante">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+              <polyline points="17 21 17 13 7 13 7 21"></polyline>
+              <polyline points="7 3 7 8 15 8"></polyline>
+            </svg>
+            <span>Guardar Cambios</span>
+          </button>
+        </div>
+      </form>
+
+    </div>
+  </div>
+
+  <!-- =========================================================================
      MODAL 3: SOPORTE TÉCNICO Y MESA DE AYUDA POSFACE UNAH
      ========================================================================= -->
   <div class="modal-backdrop" id="modalSoporteTecnico">
@@ -1555,13 +1799,13 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 
   <!-- Módulos de Configuración y Servicios Firebase POSFACE -->
-  <script src="js/firebase-config.js?v=4.0"></script>
-  <script src="js/firebase-service.js?v=4.0"></script>
+  <script src="js/firebase-config.js?v=4.1"></script>
+  <script src="js/firebase-service.js?v=4.1"></script>
 
   <!-- Datos y Lógica de la Aplicación -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <script src="js/mock-data.js?v=4.0"></script>
-  <script src="js/app.js?v=4.0"></script>
+  <script src="js/mock-data.js?v=4.1"></script>
+  <script src="js/app.js?v=4.1"></script>
 </body>
 
 </html>

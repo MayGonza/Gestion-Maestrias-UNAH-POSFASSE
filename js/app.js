@@ -372,17 +372,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const totalEst = estudiantesList.length;
     const totalMae = maestriasList.filter(m => m.estado === 'Activo').length;
 
-    // Contar universidades de procedencia distintas
+    // Contar universidades de procedencia distintas (excluyendo placeholders 'Por confirmar')
     const uniSet = new Set(
       estudiantesList
-        .map(e => (e.universidadProcedencia || '').split('-')[0].trim())
-        .filter(Boolean)
+        .map(e => (e.universidadProcedencia || '').split('-')[0].replace(/\(Recuperado de Bitácora\)/gi, '').trim())
+        .filter(u => u && u.toLowerCase() !== 'por confirmar' && u.toLowerCase() !== 'pendiente')
     );
     const totalUni = uniSet.size;
 
-    // Cálculo del promedio general de índice de ingreso (pregrado)
-    const avgIngreso = totalEst > 0
-      ? (estudiantesList.reduce((acc, e) => acc + (Number(e.indicePregrado) || 0), 0) / totalEst).toFixed(1)
+    // Cálculo del promedio general de índice de ingreso (excluye índices temporales de registros recuperados)
+    const estConIndiceConfirmado = estudiantesList.filter(e => !e.recuperadoDeBitacora && Number(e.indicePregrado) > 0);
+    const baseIndice = estConIndiceConfirmado.length > 0 ? estConIndiceConfirmado : estudiantesList;
+    const avgIngreso = baseIndice.length > 0
+      ? (baseIndice.reduce((acc, e) => acc + (Number(e.indicePregrado) || 0), 0) / baseIndice.length).toFixed(1)
       : '85.0';
 
     const statEst = document.getElementById('statTotalEstudiantes');
@@ -612,21 +614,27 @@ document.addEventListener('DOMContentLoaded', () => {
       const badgeClass = getBadgeClassForEstado(est.estado);
 
       // Identificar categoría de universidad para styling
-      const uniName = est.universidadProcedencia || 'UNAH';
+      const uniName = (est.universidadProcedencia || 'Por confirmar').replace(/\s*\(Recuperado de Bitácora\)/gi, '').trim() || 'Por confirmar';
+      const correoDisplay = (est.correoInstitucional || 'Por confirmar').replace(/\s*\(Recuperado de Bitácora\)/gi, '').trim() || 'Por confirmar';
+      const carreraDisplay = (est.carreraPregrado || 'Por confirmar').replace(/\s*\(Recuperado de Bitácora\)/gi, '').trim() || 'Por confirmar';
       let uniBadgeClass = 'badge-universidad';
       if (uniName.includes('UNAH')) {
         uniBadgeClass += ' badge-unah';
       } else if (uniName.includes('Extranjera') || uniName.includes('Internacional')) {
         uniBadgeClass += ' badge-extranjera';
+      } else if (uniName.toLowerCase() === 'por confirmar') {
+        uniBadgeClass += ' badge-inactivo';
       } else {
         uniBadgeClass += ' badge-privada';
       }
 
       // Badge de cumplimiento de índice de pregrado (UNAH posgrado >= 70%)
       const indVal = Number(est.indicePregrado) || 0;
-      const indBadge = indVal >= 70
-        ? `<span class="badge-indice badge-indice-ok" title="Cumple índice normativo de posgrado (&ge; 70%)">✓ ${indVal.toFixed(1)}%</span>`
-        : `<span class="badge-indice badge-indice-danger" title="No cumple índice normativo mínimo (&lt; 70%)">✕ ${indVal.toFixed(1)}%</span>`;
+      const indBadge = est.recuperadoDeBitacora
+        ? `<span class="badge" style="background: #fffbeb; color: #b45309; border: 1px dashed #fcd34d; font-size: 0.72rem; font-weight: 600;" title="Índice pendiente de confirmar — usa Editar para completarlo">Por confirmar</span>`
+        : (indVal >= 70
+          ? `<span class="badge-indice badge-indice-ok" title="Cumple índice normativo de posgrado (&ge; 70%)">✓ ${indVal.toFixed(1)}%</span>`
+          : `<span class="badge-indice badge-indice-danger" title="No cumple índice normativo mínimo (&lt; 70%)">✕ ${indVal.toFixed(1)}%</span>`);
 
       const cuentaDisplay = est.cuentaUNAH && est.cuentaUNAH !== 'Pendiente'
         ? `<span class="cuenta-unah-tag" title="Copiar No. de Cuenta UNAH" style="cursor: pointer;">${est.cuentaUNAH}</span>`
@@ -643,8 +651,8 @@ document.addEventListener('DOMContentLoaded', () => {
             <div>
               <div class="student-name">${est.nombres} ${est.apellidos}</div>
               <div class="student-email">
-                ${est.correoInstitucional}
-                ${(est.ciudad || est.departamento) ? `<span style="color: var(--text-muted); font-size: 0.72rem; margin-left: 4px;" title="Procedencia: ${est.ciudad ? est.ciudad + ', ' : ''}${est.departamento || ''}">📍 ${est.ciudad || est.departamento}</span>` : ''}
+                ${correoDisplay}
+                ${(est.ciudad || est.departamento) && (est.ciudad !== 'Por confirmar' || est.departamento !== 'Por confirmar') ? `<span style="color: var(--text-muted); font-size: 0.72rem; margin-left: 4px;" title="Procedencia: ${est.ciudad ? est.ciudad + ', ' : ''}${est.departamento || ''}">📍 ${est.ciudad !== 'Por confirmar' ? est.ciudad : est.departamento}</span>` : ''}
               </div>
             </div>
           </div>
@@ -655,7 +663,7 @@ document.addEventListener('DOMContentLoaded', () => {
             ${uniName.split('-')[0].trim()}
           </span>
           <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 2px;">
-            ${est.carreraPregrado ? est.carreraPregrado.slice(0, 24) + '...' : 'Pregrado'}
+            ${carreraDisplay.length > 26 ? carreraDisplay.slice(0, 26) + '...' : carreraDisplay}
           </div>
         </td>
         <td>
@@ -682,6 +690,13 @@ document.addEventListener('DOMContentLoaded', () => {
           <div style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px;">
             <button class="btn btn-outline btn-sm btn-ver-expediente" data-id="${est.id}" title="Ver expediente académico y antecedentes">
               Ver Expediente
+            </button>
+            <button class="btn btn-outline btn-sm btn-editar-estudiante" data-id="${est.id}" title="Editar y completar datos del estudiante" style="border-color: var(--unah-gold); color: var(--unah-navy);">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+              </svg>
+              <span>Editar</span>
             </button>
             <button class="btn btn-danger-outline btn-sm btn-eliminar-estudiante" data-id="${est.id}" data-nombre="${est.nombres} ${est.apellidos}" title="Eliminar registro de previa inscripción">
               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -713,9 +728,17 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
 
+    // Eventos para editar estudiante desde la fila
+    tbody.querySelectorAll('.btn-editar-estudiante').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const estId = btn.getAttribute('data-id');
+        openEditarEstudianteModal(estId);
+      });
+    });
+
     // Eventos para eliminar estudiante desde la fila
     tbody.querySelectorAll('.btn-eliminar-estudiante').forEach(btn => {
-      bt.addEventListener('click', () => {
+      btn.addEventListener('click', () => {
         const estId = btn.getAttribute('data-id');
         const estNombre = btn.getAttribute('data-nombre');
         solicitarEliminarEstudiante(estId, estNombre);
@@ -852,24 +875,30 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const expProcedencia = document.getElementById('expProcedencia');
     if (expProcedencia) {
-      const depto = est.departamento || '';
-      const ciudad = est.ciudad || '';
-      expProcedencia.textContent = (ciudad && depto) ? `${ciudad}, ${depto}` : (ciudad || depto || 'Honduras');
+      const depto = (est.departamento || '').replace(/\s*\(Recuperado de Bitácora\)/gi, '').trim();
+      const ciudad = (est.ciudad || '').replace(/\s*\(Recuperado de Bitácora\)/gi, '').trim();
+      if (ciudad && depto && ciudad !== depto) {
+        expProcedencia.textContent = `${ciudad}, ${depto}`;
+      } else {
+        expProcedencia.textContent = ciudad || depto || 'Por confirmar';
+      }
     }
 
     // 3. Antecedentes Académicos (Pregrado)
     const expUni = document.getElementById('expUniversidad');
-    if (expUni) expUni.textContent = est.universidadProcedencia || 'UNAH - Universidad Nacional Autónoma de Honduras';
+    if (expUni) expUni.textContent = (est.universidadProcedencia || 'Por confirmar').replace(/\s*\(Recuperado de Bitácora\)/gi, '').trim();
 
     const expCarrera = document.getElementById('expCarreraPrevia');
-    if (expCarrera) expCarrera.textContent = est.carreraPregrado || 'Licenciatura / Grado Universitario';
+    if (expCarrera) expCarrera.textContent = (est.carreraPregrado || 'Por confirmar').replace(/\s*\(Recuperado de Bitácora\)/gi, '').trim();
 
     const expIndiceVal = document.getElementById('expIndicePregradoVal');
     const expIndiceBadge = document.getElementById('expIndiceCumpleBadge');
     const ind = Number(est.indicePregrado) || 0;
-    if (expIndiceVal) expIndiceVal.textContent = `${ind.toFixed(1)}%`;
+    if (expIndiceVal) expIndiceVal.textContent = est.recuperadoDeBitacora ? 'Por confirmar' : `${ind.toFixed(1)}%`;
     if (expIndiceBadge) {
-      if (ind >= 70) {
+      if (est.recuperadoDeBitacora) {
+        expIndiceBadge.innerHTML = '<span style="color: #b45309; font-weight: 700;">⏳ Pendiente de confirmar índice exacto (Verificado &ge; 70%)</span>';
+      } else if (ind >= 70) {
         expIndiceBadge.innerHTML = '<span style="color: #15803d; font-weight: 700;">✓ Requisito Normativo Cumplido (&ge; 70.00%)</span>';
       } else {
         expIndiceBadge.innerHTML = '<span style="color: #dc2626; font-weight: 700;">✕ No Cumple Requisito Normativo (&lt; 70.00%)</span>';
@@ -1189,6 +1218,189 @@ document.addEventListener('DOMContentLoaded', () => {
         openExpedienteModal(nuevoEst.id);
         showToast('📄 Se ha generado la Ficha Oficial de Inscripción. Lista para revisión e impresión.', 'info');
       }, 250);
+    });
+  }
+
+  // =========================================================================
+  // 7B. MODAL Y LÓGICA DE EDICIÓN DE EXPEDIENTE DE ESTUDIANTE
+  // =========================================================================
+  const modalEditarEstudiante = document.getElementById('modalEditarEstudiante');
+  const formEditarEstudiante = document.getElementById('formEditarEstudiante');
+  const btnEditarExpedienteActual = document.getElementById('btnEditarExpedienteActual');
+  const selectEditEstUniversidad = document.getElementById('editEstUniversidad');
+  const boxEditEstTituloValidado = document.getElementById('boxEditEstTituloValidado');
+  const selectEditEstTituloValidado = document.getElementById('editEstTituloValidadoUNAH');
+
+  function toggleEditTituloValidadoBox() {
+    if (!selectEditEstUniversidad || !boxEditEstTituloValidado) return;
+    const val = selectEditEstUniversidad.value.trim();
+    const isUnahOrPending = !val || val === 'Por confirmar' || val.toLowerCase().includes('unah -') || val.toLowerCase() === 'unah';
+    boxEditEstTituloValidado.style.display = isUnahOrPending ? 'none' : 'block';
+  }
+
+  if (selectEditEstUniversidad) {
+    selectEditEstUniversidad.addEventListener('change', toggleEditTituloValidadoBox);
+  }
+
+  function cleanPlaceholderVal(val) {
+    if (!val) return '';
+    const v = String(val).replace(/\s*\(Recuperado de Bitácora\)/gi, '').trim();
+    if (v.toLowerCase() === 'por confirmar' || v.toLowerCase() === 'pendiente') return '';
+    return v;
+  }
+
+  function openEditarEstudianteModal(estId) {
+    const est = estudiantesList.find(e => e.id === estId);
+    if (!est || !modalEditarEstudiante) return;
+
+    const setVal = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.value = val ?? '';
+    };
+
+    setVal('editEstId', est.id);
+    setVal('editEstCuenta', cleanPlaceholderVal(est.cuentaUNAH));
+    setVal('editEstDni', est.dni || '');
+    setVal('editEstNombres', est.nombres || '');
+    setVal('editEstApellidos', est.apellidos || '');
+    setVal('editEstCorreo', cleanPlaceholderVal(est.correoInstitucional));
+    setVal('editEstTelefono', cleanPlaceholderVal(est.telefono));
+    setVal('editEstCiudad', cleanPlaceholderVal(est.ciudad));
+    setVal('editEstCarreraPrevia', cleanPlaceholderVal(est.carreraPregrado));
+    setVal('editEstIndicePregrado', est.indicePregrado !== undefined ? est.indicePregrado : 70);
+    setVal('editEstMaestria', est.maestriaId || 'M-MAE');
+    setVal('editEstModalidad', est.modalidad || 'Presencial');
+    setVal('editEstEstado', est.estado || 'Activo');
+
+    const deptSel = document.getElementById('editEstDepartamento');
+    if (deptSel) {
+      const deptClean = (est.departamento || 'Por confirmar').replace(/\s*\(Recuperado de Bitácora\)/gi, '').trim();
+      deptSel.value = [...deptSel.options].some(o => o.value === deptClean) ? deptClean : 'Por confirmar';
+    }
+
+    if (selectEditEstUniversidad) {
+      const uniClean = (est.universidadProcedencia || 'Por confirmar').replace(/\s*\(Recuperado de Bitácora\)/gi, '').trim();
+      selectEditEstUniversidad.value = [...selectEditEstUniversidad.options].some(o => o.value === uniClean) ? uniClean : 'Por confirmar';
+      toggleEditTituloValidadoBox();
+    }
+
+    if (selectEditEstTituloValidado && est.tituloValidadoUNAH && est.tituloValidadoUNAH !== 'Exento') {
+      selectEditEstTituloValidado.value = est.tituloValidadoUNAH;
+    }
+
+    const alertaRec = document.getElementById('editEstAlertaRecuperado');
+    if (alertaRec) {
+      alertaRec.style.display = est.recuperadoDeBitacora ? 'block' : 'none';
+    }
+
+    openModal(modalEditarEstudiante);
+  }
+
+  if (btnEditarExpedienteActual) {
+    btnEditarExpedienteActual.addEventListener('click', () => {
+      if (currentExpedienteEstudiante) {
+        openEditarEstudianteModal(currentExpedienteEstudiante.id);
+      }
+    });
+  }
+
+  if (formEditarEstudiante) {
+    formEditarEstudiante.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const estId = document.getElementById('editEstId')?.value;
+      const idx = estudiantesList.findIndex(item => item.id === estId);
+      if (idx === -1) return;
+
+      const cuenta = (document.getElementById('editEstCuenta')?.value || '').trim();
+      const dni = (document.getElementById('editEstDni')?.value || '').trim();
+      const nombres = (document.getElementById('editEstNombres')?.value || '').trim();
+      const apellidos = (document.getElementById('editEstApellidos')?.value || '').trim();
+      const correo = (document.getElementById('editEstCorreo')?.value || '').trim();
+      const telefono = (document.getElementById('editEstTelefono')?.value || '').trim();
+      const departamento = (document.getElementById('editEstDepartamento')?.value || 'Por confirmar').trim();
+      const ciudad = (document.getElementById('editEstCiudad')?.value || '').trim();
+      const universidad = (document.getElementById('editEstUniversidad')?.value || 'Por confirmar').trim();
+      const indice = parseFloat(document.getElementById('editEstIndicePregrado')?.value || '0');
+      const carreraPrevia = (document.getElementById('editEstCarreraPrevia')?.value || '').trim();
+      const maestriaId = (document.getElementById('editEstMaestria')?.value || '').trim();
+      const modalidad = (document.getElementById('editEstModalidad')?.value || 'Presencial').trim();
+      const estado = (document.getElementById('editEstEstado')?.value || 'Activo').trim();
+
+      if (!dni || !nombres || !apellidos || !maestriaId || isNaN(indice)) {
+        showToast('Por favor completa los campos obligatorios (DNI, Nombres, Apellidos, Programa e Índice)', 'warning');
+        return;
+      }
+
+      if (indice < 70 || indice > 100) {
+        showToast('El índice académico debe estar entre 70.00% y 100.00%', 'danger');
+        return;
+      }
+
+      // Validar duplicados contra OTROS estudiantes
+      if (cuenta && cuenta.toLowerCase() !== 'pendiente' &&
+        estudiantesList.some(other => other.id !== estId && other.cuentaUNAH && other.cuentaUNAH.toLowerCase() === cuenta.toLowerCase())) {
+        showToast('El Número de Cuenta UNAH ya pertenece a otro estudiante', 'danger');
+        return;
+      }
+
+      if (estudiantesList.some(other => other.id !== estId && other.dni && other.dni.replace(/\D/g, '') === dni.replace(/\D/g, ''))) {
+        showToast('El DNI ingresado ya pertenece a otro estudiante', 'danger');
+        return;
+      }
+
+      const isUnah = universidad.toLowerCase().includes('unah -') || universidad.toLowerCase() === 'unah';
+      const tituloValidado = isUnah ? 'Exento' : (universidad === 'Por confirmar' ? (estudiantesList[idx].tituloValidadoUNAH || 'En Tramite') : (selectEditEstTituloValidado?.value || 'Si'));
+
+      const btnGuardar = document.getElementById('btnGuardarEdicionEstudiante');
+      if (btnGuardar) btnGuardar.disabled = true;
+
+      try {
+        const updatedEst = {
+          ...estudiantesList[idx],
+          cuentaUNAH: cuenta || 'Pendiente',
+          dni: dni,
+          nombres: nombres,
+          apellidos: apellidos,
+          correoInstitucional: correo || 'Por confirmar',
+          telefono: telefono || 'Pendiente',
+          departamento: departamento || 'Por confirmar',
+          ciudad: ciudad || 'Por confirmar',
+          universidadProcedencia: universidad || 'Por confirmar',
+          tituloValidadoUNAH: tituloValidado,
+          indicePregrado: indice,
+          carreraPregrado: carreraPrevia || 'Por confirmar',
+          maestriaId: maestriaId,
+          modalidad: modalidad,
+          estado: estado,
+          recuperadoDeBitacora: false
+        };
+
+        estudiantesList[idx] = updatedEst;
+
+        if (window.PosfaceDB && typeof window.PosfaceDB.updateEstudiante === 'function') {
+          await window.PosfaceDB.updateEstudiante(estId, updatedEst, estudiantesList);
+        } else {
+          try {
+            localStorage.setItem('posface_estudiantes_data', JSON.stringify(estudiantesList));
+          } catch (err) { }
+        }
+
+        refreshAllStudentViews();
+        closeModal(modalEditarEstudiante);
+
+        // Si el expediente del mismo alumno está abierto detrás, actualizarlo inmediatamente
+        if (currentExpedienteEstudiante && currentExpedienteEstudiante.id === estId && modalExpediente && modalExpediente.classList.contains('show')) {
+          openExpedienteModal(estId);
+        }
+
+        showToast(`✓ Expediente de ${nombres} ${apellidos} actualizado correctamente`, 'success');
+      } catch (err) {
+        console.error('Error al actualizar expediente:', err);
+        showToast(err.message || 'No se pudo guardar la edición del expediente', 'danger');
+      } finally {
+        if (btnGuardar) btnGuardar.disabled = false;
+      }
     });
   }
 
@@ -1665,6 +1877,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (actLower.includes('eliminación') || actLower.includes('eliminar')) {
       return `<span class="badge" style="background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; font-weight: 700; font-size: 0.8rem;">
         <span class="badge-dot" style="background: #ef4444;"></span> ${act}
+      </span>`;
+    }
+    if (actLower.includes('edición') || actLower.includes('edicion') || actLower.includes('expediente')) {
+      return `<span class="badge" style="background: #f0f9ff; color: #0369a1; border: 1px solid #bae6fd; font-weight: 700; font-size: 0.8rem;">
+        <span class="badge-dot" style="background: #0284c7;"></span> ${act}
       </span>`;
     }
     if (actLower.includes('estado') || actLower.includes('actualización') || actLower.includes('actualizacion')) {
