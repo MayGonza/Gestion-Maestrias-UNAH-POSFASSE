@@ -227,7 +227,7 @@
       }
       try {
         localStorage.setItem('posface_registered_users', JSON.stringify(users));
-      } catch (e) {}
+      } catch (e) { }
     },
 
     removeLocalUser: function (email) {
@@ -237,14 +237,14 @@
         if (!raw) return;
         const users = JSON.parse(raw).filter(u => (u.email || '').toLowerCase() !== emailNorm);
         localStorage.setItem('posface_registered_users', JSON.stringify(users));
-      } catch (e) {}
+      } catch (e) { }
     },
 
     // Iniciar sesión con indicadores detallados de error
     login: async function (email, password) {
       email = (email || '').trim().toLowerCase();
       password = (password || '').trim();
-      
+
       let userObj = null;
 
       if (!email) {
@@ -271,7 +271,7 @@
             try {
               // Validar en Firebase Auth
               const userCredential = await authInstance.signInWithEmailAndPassword(email, password);
-              
+
               if (!userCredential.user.emailVerified) {
                 await authInstance.signOut();
                 throw { code: 'auth/unverified-email' };
@@ -313,7 +313,7 @@
             }
           } else if (this.isCloudActive() && authInstance) {
             // Para cuentas institucionales o estudiantes
-            authInstance.signInWithEmailAndPassword(email, password).catch(() => {});
+            authInstance.signInWithEmailAndPassword(email, password).catch(() => { });
             // Sincronizar rol desde Firestore si existe registro en la colección 'usuarios'
             if (dbInstance) {
               try {
@@ -325,7 +325,7 @@
                   if (dbData.institution) knownUser.institution = dbData.institution;
                   this.saveLocalUser(knownUser);
                 }
-              } catch(e) {}
+              } catch (e) { }
             }
           }
 
@@ -414,7 +414,7 @@
               try {
                 const snap = await dbInstance.collection('usuarios').where('email', '==', email).limit(1).get();
                 if (!snap.empty) existsInFirestore = true;
-              } catch (e) {}
+              } catch (e) { }
             }
 
             if (existsInFirestore) {
@@ -453,16 +453,16 @@
     // =========================================================================
     checkDuplicates: async function (name, email) {
       const emailNorm = (email || '').trim().toLowerCase();
-      const nameNorm  = (name  || '').trim().toLowerCase();
+      const nameNorm = (name || '').trim().toLowerCase();
 
       const duplicateFields = [];
 
       // --- 1. Verificar en cuentas institucionales hardcoded ---
       const institutional = this.getInstitutionalAccounts();
       const emailInInst = institutional.some(a => a.email.toLowerCase() === emailNorm);
-      const nameInInst  = institutional.some(a => a.name.toLowerCase()  === nameNorm);
+      const nameInInst = institutional.some(a => a.name.toLowerCase() === nameNorm);
       if (emailInInst) duplicateFields.push('EMAIL');
-      if (nameInInst  && !duplicateFields.includes('NAME')) duplicateFields.push('NAME');
+      if (nameInInst && !duplicateFields.includes('NAME')) duplicateFields.push('NAME');
 
       // --- 2. Verificar en localStorage ---
       let localUsers = [];
@@ -472,9 +472,9 @@
       } catch (_) { localUsers = []; }
 
       const emailInLocal = localUsers.some(u => (u.email || '').toLowerCase() === emailNorm);
-      const nameInLocal  = localUsers.some(u => (u.name  || '').toLowerCase() === nameNorm);
+      const nameInLocal = localUsers.some(u => (u.name || '').toLowerCase() === nameNorm);
       if (emailInLocal && !duplicateFields.includes('EMAIL')) duplicateFields.push('EMAIL');
-      if (nameInLocal  && !duplicateFields.includes('NAME'))  duplicateFields.push('NAME');
+      if (nameInLocal && !duplicateFields.includes('NAME')) duplicateFields.push('NAME');
 
       // --- 3. Verificar en Firestore (si disponible) en paralelo ---
       if (this.isCloudActive() && dbInstance) {
@@ -484,7 +484,7 @@
             dbInstance.collection('usuarios').where('nameLower', '==', nameNorm).limit(1).get()
           ]);
           if (!emailSnap.empty && !duplicateFields.includes('EMAIL')) duplicateFields.push('EMAIL');
-          if (!nameSnap.empty  && !duplicateFields.includes('NAME'))  duplicateFields.push('NAME');
+          if (!nameSnap.empty && !duplicateFields.includes('NAME')) duplicateFields.push('NAME');
         } catch (fsErr) {
           // Firestore no disponible — las verificaciones locales son suficientes
           console.warn('[POSFACE] checkDuplicates: Firestore no disponible, usando solo verificación local.', fsErr.code || '');
@@ -510,8 +510,8 @@
         });
 
         const err = new Error(message);
-        err.name   = 'DuplicateError';
-        err.code   = 'DUPLICATE_' + duplicateFields.join('_AND_');
+        err.name = 'DuplicateError';
+        err.code = 'DUPLICATE_' + duplicateFields.join('_AND_');
         err.status = 409;
         err.fields = duplicateFields; // ['EMAIL'] | ['NAME'] | ['EMAIL','NAME']
         throw err;
@@ -520,10 +520,10 @@
 
     // Registrar nuevo usuario (Autentica primero para evitar falsos registros si Firebase Auth falla)
     register: async function (name, email, password, role) {
-      name     = (name     || '').trim();
-      email    = (email    || '').trim().toLowerCase();
+      name = (name || '').trim();
+      email = (email || '').trim().toLowerCase();
       password = (password || '').trim();
-      role     = role || 'Coordinador general';
+      role = role || 'Coordinador general';
 
       if (!name || !email || !password) {
         throw new Error("Por favor completa todos los campos requeridos para el registro");
@@ -583,18 +583,18 @@
           console.warn("Firebase Auth register aviso:", fbErr);
           if (fbErr.code === 'auth/email-already-in-use') {
             const err = new Error('Este correo electrónico ya está registrado en Firebase Authentication. Inicia sesión con tu contraseña.');
-            err.name   = 'DuplicateError';
-            err.code   = 'DUPLICATE_EMAIL';
+            err.name = 'DuplicateError';
+            err.code = 'DUPLICATE_EMAIL';
             err.status = 409;
             err.fields = ['EMAIL'];
             throw err;
           } else if (fbErr.code === 'auth/weak-password') {
-             throw new Error('La contraseña es demasiado débil. Por favor usa al menos 6 caracteres.');
+            throw new Error('La contraseña es demasiado débil. Por favor usa al menos 6 caracteres.');
           } else if (fbErr.code === 'auth/operation-not-allowed') {
             authWarning = "Aviso Firebase: Habilita 'Correo/contraseña' en Authentication -> Sign-in method de Firebase Console para registrar también en Auth.";
             // Si la operacion no esta permitida pero queremos guardarlo local, continuamos
           } else {
-             throw new Error(this.friendlyAuthError(fbErr));
+            throw new Error(this.friendlyAuthError(fbErr));
           }
         }
       }
@@ -694,8 +694,8 @@
             await dbInstance.collection('usuarios').doc(user.uid).update({
               lastPasswordChange: new Date().toISOString()
             });
-          } catch(e) {
-             // Ignorar si el doc no existe o faltan permisos directos
+          } catch (e) {
+            // Ignorar si el doc no existe o faltan permisos directos
           }
         }
 
@@ -704,11 +704,11 @@
           const raw = localStorage.getItem('posface_session_user');
           if (raw) {
             const userObj = JSON.parse(raw);
-            userObj.password = newPassword; 
+            userObj.password = newPassword;
             localStorage.setItem('posface_session_user', JSON.stringify(userObj));
             this.saveLocalUser(userObj);
           }
-        } catch(e) {}
+        } catch (e) { }
 
         // 5. Auditoría
         this.logPasswordAudit(user.uid, 'PASSWORD_CHANGED_AUTH', user.email);
@@ -815,6 +815,106 @@
       return isFirebaseReady && dbInstance !== null;
     },
 
+    // Generar ID único global para evitar colisiones o sobrescrituras entre dispositivos
+    generateEstudianteId: function () {
+      const ts = Date.now().toString(36).toUpperCase();
+      const rand = (typeof crypto !== 'undefined' && crypto.getRandomValues)
+        ? Array.from(crypto.getRandomValues(new Uint8Array(3))).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase()
+        : Math.random().toString(36).substring(2, 8).toUpperCase();
+      return `EST-${ts}-${rand}`;
+    },
+
+    // Parsear fecha DD/MM/YYYY o ISO para ordenar estudiantes del más reciente al más antiguo
+    _parseEstudianteFecha: function (est) {
+      if (est && est.createdAt) {
+        const t = new Date(est.createdAt).getTime();
+        if (!isNaN(t)) return t;
+      }
+      if (est && est.fechaIngreso && typeof est.fechaIngreso === 'string') {
+        const parts = est.fechaIngreso.split('/');
+        if (parts.length === 3) {
+          const d = new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0])).getTime();
+          if (!isNaN(d)) return d;
+        }
+        const t2 = new Date(est.fechaIngreso).getTime();
+        if (!isNaN(t2)) return t2;
+      }
+      return 0;
+    },
+
+    _normalizeCloudEstudiantes: function (snapshot) {
+      const cloudList = [];
+      snapshot.forEach(doc => {
+        const docData = doc.data();
+        delete docData.tituloTesis;
+        delete docData.tutorTesis;
+        delete docData.calificacionesRecientes;
+        delete docData.uvsAprobadas;
+        delete docData.totalUVs;
+        delete docData.promedio;
+        cloudList.push({ ...docData, id: doc.id });
+      });
+      cloudList.sort((a, b) => this._parseEstudianteFecha(b) - this._parseEstudianteFecha(a));
+      return cloudList;
+    },
+
+    // Comprobar si un DNI o número de cuenta UNAH ya existe en Firestore o LocalStorage
+    checkDuplicateEstudiante: async function (dni, cuentaUNAH) {
+      const dniDigits = (dni || '').replace(/\D/g, '');
+      const cuentaNorm = (cuentaUNAH || '').trim().toLowerCase();
+      const checkList = (list) => {
+        if (!Array.isArray(list)) return null;
+        if (cuentaNorm && cuentaNorm !== 'pendiente') {
+          const dupCuenta = list.find(e => e.cuentaUNAH && e.cuentaUNAH.trim().toLowerCase() === cuentaNorm);
+          if (dupCuenta) return { field: 'CUENTA', existing: dupCuenta };
+        }
+        if (dniDigits) {
+          const dupDni = list.find(e => e.dni && e.dni.replace(/\D/g, '') === dniDigits);
+          if (dupDni) return { field: 'DNI', existing: dupDni };
+        }
+        return null;
+      };
+
+      if (this.isCloudActive() && dbInstance) {
+        try {
+          const snapshot = await dbInstance.collection('estudiantes').get();
+          const cloudList = this._normalizeCloudEstudiantes(snapshot);
+          const dup = checkList(cloudList);
+          if (dup) return dup;
+          return null;
+        } catch (err) {
+          console.warn("No se pudo verificar duplicados en Firestore, usando respaldo local:", err);
+        }
+      }
+
+      try {
+        const raw = localStorage.getItem('posface_estudiantes_data');
+        if (raw) return checkList(JSON.parse(raw));
+      } catch (e) { }
+      return null;
+    },
+
+    // Suscripción en tiempo real a cambios de estudiantes en Firestore
+    subscribeEstudiantes: function (onChange) {
+      if (!this.isCloudActive() || !dbInstance || typeof onChange !== 'function') {
+        return null;
+      }
+      try {
+        return dbInstance.collection('estudiantes').onSnapshot(snapshot => {
+          const cloudList = this._normalizeCloudEstudiantes(snapshot);
+          try {
+            localStorage.setItem('posface_estudiantes_data', JSON.stringify(cloudList));
+          } catch (e) { }
+          onChange(cloudList);
+        }, err => {
+          console.warn("Aviso en suscripción en tiempo real de estudiantes:", err);
+        });
+      } catch (e) {
+        console.warn("No se pudo iniciar suscripción en tiempo real:", e);
+        return null;
+      }
+    },
+
     // Obtener lista completa de estudiantes
     fetchEstudiantes: async function (fallbackList) {
       let currentList = [];
@@ -828,35 +928,17 @@
         } else if (Array.isArray(fallbackList) && fallbackList.length > 0) {
           currentList = fallbackList;
         }
-      } catch (e) {}
+      } catch (e) { }
 
       // Intentar sincronizar con Firestore si está activo
       if (this.isCloudActive() && dbInstance) {
         try {
           const snapshot = await dbInstance.collection('estudiantes').get();
-          if (!snapshot.empty) {
-            const cloudList = [];
-            snapshot.forEach(doc => {
-              const docData = doc.data();
-              delete docData.tituloTesis;
-              delete docData.tutorTesis;
-              delete docData.calificacionesRecientes;
-              delete docData.uvsAprobadas;
-              delete docData.totalUVs;
-              delete docData.promedio;
-              cloudList.push({ id: doc.id, ...docData });
-            });
-            currentList = cloudList;
-            localStorage.setItem('posface_estudiantes_data', JSON.stringify(cloudList));
-            console.log(`%c✓ POSFACE UNAH: ${cloudList.length} estudiantes sincronizados desde Firestore Cloud`, "color: #059669; font-weight: bold;");
-            return cloudList;
-          } else {
-            // Si la colección está vacía o el usuario borró todo, NO insertar datos falsos
-            if (localStorage.getItem('posface_estudiantes_data') === null) {
-              localStorage.setItem('posface_estudiantes_data', JSON.stringify([]));
-            }
-            return currentList;
-          }
+          const cloudList = this._normalizeCloudEstudiantes(snapshot);
+          currentList = cloudList;
+          localStorage.setItem('posface_estudiantes_data', JSON.stringify(cloudList));
+          console.log(`%c✓ POSFACE UNAH: ${cloudList.length} estudiantes sincronizados desde Firestore Cloud`, "color: #059669; font-weight: bold;");
+          return cloudList;
         } catch (dbErr) {
           console.warn("Firestore error al sincronizar estudiantes:", dbErr);
         }
@@ -881,12 +963,35 @@
       delete estudiante.totalUVs;
       delete estudiante.promedio;
 
-      // 1. Guardar siempre en LocalStorage asegurando no perder la lista base
+      // Asegurar marca de tiempo y un ID único global (evitar colisiones de tipo EST-01)
+      if (!estudiante.createdAt) {
+        estudiante.createdAt = new Date().toISOString();
+      }
+      if (!estudiante.id || /^EST-\d{1,3}$/i.test(String(estudiante.id).trim())) {
+        estudiante.id = this.generateEstudianteId();
+      }
+
+      // 1. Guardar en Firestore Cloud colección 'estudiantes' evitando cualquier sobrescritura
+      if (this.isCloudActive() && dbInstance) {
+        try {
+          // Verificar que no exista otro documento con el mismo ID antes de escribir
+          const existingDoc = await dbInstance.collection('estudiantes').doc(estudiante.id).get();
+          if (existingDoc.exists) {
+            estudiante.id = this.generateEstudianteId();
+          }
+          await dbInstance.collection('estudiantes').doc(estudiante.id).set(estudiante);
+          console.log("%c✓ Estudiante guardado en Firestore Cloud (colección 'estudiantes'): " + estudiante.id, "color: #059669; font-weight: bold;");
+        } catch (err) {
+          console.error("Firestore error al guardar estudiante en la nube:", err);
+        }
+      }
+
+      // 2. Guardar siempre en LocalStorage asegurando no perder la lista base
       try {
         const local = localStorage.getItem('posface_estudiantes_data');
         let list = (local !== null) ? JSON.parse(local) : [];
         if (!Array.isArray(list)) list = [];
-        
+
         // Evitar duplicados por id
         const idx = list.findIndex(e => e.id === estudiante.id);
         if (idx >= 0) {
@@ -899,20 +1004,10 @@
         console.warn("Error en respaldo local:", e);
       }
 
-      // 2. Guardar en Firestore Cloud colección 'estudiantes'
-      if (this.isCloudActive() && dbInstance) {
-        try {
-          await dbInstance.collection('estudiantes').doc(estudiante.id).set(estudiante);
-          console.log("%c✓ Estudiante guardado en Firestore Cloud (colección 'estudiantes'): " + estudiante.id, "color: #059669; font-weight: bold;");
-        } catch (err) {
-          console.error("Firestore error al guardar estudiante en la nube:", err);
-        }
-      }
-
       // Notificar a otras ventanas o pestañas
       try {
         window.dispatchEvent(new CustomEvent('posface_estudiante_agregado', { detail: estudiante }));
-      } catch (e) {}
+      } catch (e) { }
 
       // Registrar en Bitácora con máximo detalle institucional
       try {
@@ -924,7 +1019,7 @@
         const folioSol = estudiante.folio || estudiante.id || 'N/A';
         const detalleInscripcion = `Aspirante inscrito: ${nombreCompleto} | DNI: ${docIdentidad} | Cuenta: ${ctaUNAH} | Programa: ${progId} | Modalidad: ${mod} | Folio: ${folioSol}`;
         await this.logActivity("Inscripción de Aspirante", detalleInscripcion);
-      } catch (e) {}
+      } catch (e) { }
 
       return estudiante;
     },
@@ -961,7 +1056,7 @@
           detalleEstado = `Actualización de estado: ${nom} | DNI: ${doc} | Programa: ${prog} | Nuevo estado: ${nuevoEstado} | ID: ${estId}`;
         }
         await this.logActivity("Actualización de Estado", detalleEstado);
-      } catch (e) {}
+      } catch (e) { }
     },
 
     // Eliminar estudiante de la base de datos (Firestore y LocalStorage)
@@ -986,7 +1081,7 @@
       // 3. Notificar a otras pestañas
       try {
         window.dispatchEvent(new CustomEvent('posface_estudiante_eliminado', { detail: { id: estId } }));
-      } catch (e) {}
+      } catch (e) { }
 
       // 4. Registrar en Bitácora con nombre y datos completos del estudiante eliminado
       try {
@@ -999,7 +1094,7 @@
           detalleEliminacion = `Estudiante eliminado: ${nom} | DNI: ${doc} | Cuenta: ${cta} | Programa: ${prog} | ID Expediente: ${estId}`;
         }
         await this.logActivity("Eliminación de Estudiante", detalleEliminacion);
-      } catch (e) {}
+      } catch (e) { }
     },
 
     // Vaciar todos los estudiantes (para iniciar limpio sin registros de prueba)
@@ -1022,7 +1117,7 @@
       }
       try {
         window.dispatchEvent(new CustomEvent('posface_estudiante_eliminado', { detail: { all: true } }));
-      } catch (e) {}
+      } catch (e) { }
     },
 
     // Guardar período académico activo
@@ -1042,7 +1137,7 @@
     // =========================================================================
     // MÓDULO DE BITÁCORA DE ACTIVIDADES
     // =========================================================================
-    logActivity: async function(action, details) {
+    logActivity: async function (action, details) {
       const user = window.PosfaceAuth ? window.PosfaceAuth.getCurrentUser() : null;
       const logEntry = {
         id: "log_" + Date.now().toString(36),
@@ -1052,42 +1147,42 @@
         action: action,
         details: details
       };
-      
+
       let logs = [];
       const localLogs = localStorage.getItem('posface_bitacora');
       if (localLogs) {
         try {
           logs = JSON.parse(localLogs);
-        } catch(e) {}
+        } catch (e) { }
       }
       logs.unshift(logEntry);
-      
+
       // Mantener solo los últimos 200 registros localmente
       if (logs.length > 200) logs = logs.slice(0, 200);
       localStorage.setItem('posface_bitacora', JSON.stringify(logs));
-      
+
       if (this.isCloudActive()) {
         try {
           const db = firebase.firestore();
           // Añadir timestamp real del servidor si es posible
           const cloudEntry = { ...logEntry, serverTimestamp: firebase.firestore.FieldValue.serverTimestamp() };
           await db.collection('bitacora_coordinacion').add(cloudEntry);
-        } catch(e) {
+        } catch (e) {
           console.warn("Error guardando bitácora en la nube:", e);
         }
       }
       return logEntry;
     },
-    
-    fetchBitacora: async function() {
+
+    fetchBitacora: async function () {
       let logs = [];
       const localLogs = localStorage.getItem('posface_bitacora');
       if (localLogs) {
         try {
           logs = JSON.parse(localLogs);
-        } catch(e) {}
+        } catch (e) { }
       }
-      
+
       if (this.isCloudActive()) {
         try {
           const db = dbInstance || (firebase.apps && firebase.apps.length ? firebase.firestore() : null);
@@ -1131,10 +1226,10 @@
               logs = cloudLogs;
               try {
                 localStorage.setItem('posface_bitacora', JSON.stringify(logs));
-              } catch(e) {}
+              } catch (e) { }
             }
           }
-        } catch(e) {
+        } catch (e) {
           console.warn("Error obteniendo bitácora de la nube:", e);
         }
       }
@@ -1143,13 +1238,13 @@
     // =========================================================================
     // MÓDULO DE VERIFICACIÓN QR DE DOCUMENTOS
     // =========================================================================
-    generateDocumentToken: async function(estudianteId, tipoDocumento, nombreEstudiante, programaAcademico) {
+    generateDocumentToken: async function (estudianteId, tipoDocumento, nombreEstudiante, programaAcademico) {
       if (!this.isCloudActive()) return 'token-local-demo';
       const db = firebase.firestore();
-      
+
       // Intentamos usar crypto.randomUUID() o fallback a math.random
       const token = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : 'qr-' + Date.now() + '-' + Math.random().toString(36).substring(2, 9);
-      
+
       await db.collection('verificaciones_documentos').doc(token).set({
         estudiante_id: estudianteId,
         tipo_documento: tipoDocumento,
@@ -1160,8 +1255,8 @@
       });
       return token;
     },
-    
-    revokeDocumentToken: async function(token) {
+
+    revokeDocumentToken: async function (token) {
       if (!this.isCloudActive()) return;
       const db = firebase.firestore();
       await db.collection('verificaciones_documentos').doc(token).update({
@@ -1170,7 +1265,7 @@
       });
     },
 
-    activateDocumentToken: async function(token) {
+    activateDocumentToken: async function (token) {
       if (!this.isCloudActive()) return;
       const db = firebase.firestore();
       await db.collection('verificaciones_documentos').doc(token).update({
@@ -1179,7 +1274,7 @@
       });
     },
 
-    getDocumentTokenStatus: async function(token) {
+    getDocumentTokenStatus: async function (token) {
       if (!this.isCloudActive()) return 'VALIDO';
       const db = firebase.firestore();
       const snap = await db.collection('verificaciones_documentos').doc(token).get();

@@ -37,15 +37,35 @@ document.addEventListener('DOMContentLoaded', () => {
   let estudiantesList = initialEstudiantes;
   let maestriasList = [...data.maestrias];
 
-  // Sincronizar estudiantes con PosfaceDB (Firestore o Local)
+  // Helper centralizado para refrescar TODAS las vistas dependientes de estudiantes (Directorio, Dashboard y Programas)
+  function refreshAllStudentViews() {
+    if (typeof filtrarEstudiantes === 'function') filtrarEstudiantes();
+    if (typeof renderDashboard === 'function') renderDashboard();
+    if (typeof renderMaestrias === 'function') {
+      const modEl = document.getElementById('filtroMaestriaModalidad');
+      const busqEl = document.getElementById('busquedaMaestriaInput');
+      renderMaestrias(modEl ? modEl.value : 'todas', busqEl ? busqEl.value : '');
+    }
+  }
+
+  // Sincronizar estudiantes con PosfaceDB (Firestore en tiempo real o Local)
   if (window.PosfaceDB) {
     window.PosfaceDB.fetchEstudiantes(initialEstudiantes).then(list => {
       if (Array.isArray(list)) {
         estudiantesList = list;
-        filtrarEstudiantes();
-        renderDashboard();
+        refreshAllStudentViews();
       }
     });
+
+    // Suscripción en tiempo real a Firestore para reflejar nuevas inscripciones al instante
+    if (typeof window.PosfaceDB.subscribeEstudiantes === 'function') {
+      window.PosfaceDB.subscribeEstudiantes(cloudList => {
+        if (Array.isArray(cloudList)) {
+          estudiantesList = cloudList;
+          refreshAllStudentViews();
+        }
+      });
+    }
   }
 
   // Escucha reactiva en tiempo real para nuevos estudiantes o eliminaciones en otra pestaña
@@ -55,8 +75,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const updated = e.newValue ? JSON.parse(e.newValue) : [];
         if (Array.isArray(updated)) {
           estudiantesList = updated;
-          filtrarEstudiantes();
-          renderDashboard();
+          refreshAllStudentViews();
         }
       } catch (err) { }
     }
@@ -66,8 +85,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.detail) {
       if (!estudiantesList.some(est => est.id === e.detail.id)) {
         estudiantesList.unshift(e.detail);
-        filtrarEstudiantes();
-        renderDashboard();
+        refreshAllStudentViews();
       }
     }
   });
@@ -79,8 +97,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } else if (e.detail.id) {
         estudiantesList = estudiantesList.filter(est => est.id !== e.detail.id);
       }
-      filtrarEstudiantes();
-      renderDashboard();
+      refreshAllStudentViews();
     }
   });
 
@@ -120,8 +137,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (expEstadoPrint) expEstadoPrint.textContent = nuevoEstado.toUpperCase();
     }
 
-    filtrarEstudiantes();
-    renderDashboard();
+    refreshAllStudentViews();
     showToast(`Estado de ${est.nombres} ${est.apellidos} actualizado a: "${nuevoEstado}"`, 'success');
   }
 
@@ -163,9 +179,8 @@ document.addEventListener('DOMContentLoaded', () => {
     closeModal(modalConfirmarEliminar);
     if (modalExpediente) closeModal(modalExpediente);
 
-    // 4. Refrescar listado y estadísticas
-    filtrarEstudiantes();
-    renderDashboard();
+    // 4. Refrescar listado, programas y estadísticas
+    refreshAllStudentViews();
 
     showToast(`✓ Registro de ${nombreCompleto} eliminado exitosamente de la previa inscripción`, 'success');
     estudianteIdAEliminar = null;
@@ -322,8 +337,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Acciones específicas al entrar a cada vista
     if (viewId === 'dashboard') renderDashboard();
-    if (viewId === 'estudiantes') renderEstudiantes();
-    if (viewId === 'maestrias') renderMaestrias();
+    if (viewId === 'estudiantes') filtrarEstudiantes();
+    if (viewId === 'maestrias') {
+      const modEl = document.getElementById('filtroMaestriaModalidad');
+      const busqEl = document.getElementById('busquedaMaestriaInput');
+      renderMaestrias(modEl ? modEl.value : 'todas', busqEl ? busqEl.value : '');
+    }
     if (viewId === 'bitacora') {
       const currentUser = window.PosfaceAuth ? window.PosfaceAuth.getCurrentUser() : null;
       if (!isCoordinadorGeneralUser(currentUser)) {
@@ -408,15 +427,16 @@ document.addEventListener('DOMContentLoaded', () => {
             const count = estudiantesList.filter(e => e.maestriaId === m.id).length;
             const pct = Math.round((count / (totalEst || 1)) * 100);
 
+            const barWidth = count === 0 ? 0 : Math.max(pct, 6);
             const barItem = document.createElement('div');
             barItem.className = 'program-bar-item';
             barItem.innerHTML = `
               <div class="program-bar-header">
                 <span style="color: var(--unah-navy); font-weight: 600;">${m.nombre}</span>
-                <span style="color: var(--text-muted); font-size: 0.78rem;">${count} alumnos (${pct}%)</span>
+                <span style="color: ${count > 0 ? 'var(--unah-navy)' : 'var(--text-muted)'}; font-size: 0.78rem; font-weight: ${count > 0 ? '700' : '500'};">${count} alumnos (${pct}%)</span>
               </div>
               <div class="program-bar-bg">
-                <div class="program-bar-fill" style="width: ${Math.max(pct, 8)}%; background: ${m.color || '#002855'};"></div>
+                <div class="program-bar-fill" style="width: ${barWidth}%; background: ${m.color || '#002855'};"></div>
               </div>
             `;
             containerBars.appendChild(barItem);
@@ -1110,10 +1130,20 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
+      // Validar si ya existe DNI registrado
+      if (estudiantesList.some(est => est.dni && est.dni.replace(/\D/g, '') === dni.replace(/\D/g, ''))) {
+        showToast('El DNI ingresado ya se encuentra registrado en el sistema', 'warning');
+        return;
+      }
+
       const selectedMae = maestriasList.find(m => m.id === maestriaId);
+      const nuevoEstId = (window.PosfaceDB && typeof window.PosfaceDB.generateEstudianteId === 'function')
+        ? window.PosfaceDB.generateEstudianteId()
+        : `EST-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
 
       const nuevoEst = {
-        id: `EST-${String(estudiantesList.length + 1).padStart(2, '0')}`,
+        id: nuevoEstId,
+        folio: `ASP-2026-${String(Math.floor(1000 + Math.random() * 9000))}`,
         cuentaUNAH: cuenta || 'Pendiente',
         dni: dni,
         nombres: nombres,
@@ -1129,7 +1159,8 @@ document.addEventListener('DOMContentLoaded', () => {
         maestriaId: maestriaId,
         modalidad: modalidad || 'Presencial',
         estado: 'Activo',
-        fechaIngreso: new Date().toLocaleDateString('es-HN')
+        fechaIngreso: new Date().toLocaleDateString('es-HN'),
+        createdAt: new Date().toISOString()
       };
 
       estudiantesList.unshift(nuevoEst);
@@ -1142,8 +1173,7 @@ document.addEventListener('DOMContentLoaded', () => {
           console.warn('Error guardando en localStorage', e);
         }
       }
-      filtrarEstudiantes();
-      renderDashboard();
+      refreshAllStudentViews();
       closeModal(modalNuevoEstudiante);
       formNuevoEstudiante.reset();
       if (boxNuevoEstTituloValidado) boxNuevoEstTituloValidado.style.display = 'none';

@@ -797,9 +797,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-config.js?v=3.1"></script>
-  <script src="js/firebase-service.js?v=3.1"></script>
-  <script src="js/mock-data.js?v=3.1"></script>
+  <script src="js/firebase-config.js?v=4.0"></script>
+  <script src="js/firebase-service.js?v=4.0"></script>
+  <script src="js/mock-data.js?v=4.0"></script>
 
   <script>
     document.addEventListener('DOMContentLoaded', () => {
@@ -928,102 +928,134 @@
           return;
         }
 
-        // Obtener lista actual para generar ID y comprobar duplicados
-        let lista = [];
+        const btnEnviar = document.getElementById('btnEnviarInscripcion');
+        if (btnEnviar) {
+          btnEnviar.disabled = true;
+          btnEnviar.style.opacity = '0.7';
+        }
+
         try {
-          const raw = localStorage.getItem('posface_estudiantes_data');
-          lista = raw ? JSON.parse(raw) : (typeof POSFASSE_DATA !== 'undefined' ? POSFASSE_DATA.estudiantes : []);
-        } catch (err) {
-          lista = [];
-        }
-
-        // Validar cuenta UNAH si fue provista
-        if (cuenta && lista.some(item => item.cuentaUNAH && item.cuentaUNAH.toLowerCase() === cuenta.toLowerCase())) {
-          showPortalToast('El Número de Cuenta UNAH ya se encuentra registrado en el sistema', 'danger');
-          return;
-        }
-
-        // Validar DNI duplicado
-        if (lista.some(item => item.dni && item.dni.replace(/\D/g, '') === dni.replace(/\D/g, ''))) {
-          showPortalToast('El DNI ingresado ya tiene una solicitud o inscripción activa en POSFACE', 'warning');
-          return;
-        }
-
-        const nuevoId = `EST-${String(lista.length + 1).padStart(2, '0')}`;
-        const folioSolicitud = `ASP-2026-${String(Math.floor(1000 + Math.random() * 9000))}`;
-        const fechaActual = new Date().toLocaleDateString('es-HN', { year: 'numeric', month: '2-digit', day: '2-digit' });
-
-        const nuevoEstudiante = {
-          id: nuevoId,
-          folio: folioSolicitud,
-          cuentaUNAH: cuenta || 'Pendiente',
-          dni: dni,
-          nombres: nombres,
-          apellidos: apellidos,
-          correoInstitucional: correo,
-          telefono: telefono,
-          departamento: departamento,
-          ciudad: ciudad,
-          universidadProcedencia: universidad,
-          tituloValidadoUNAH: tituloValidado,
-          indicePregrado: indice,
-          carreraPregrado: carreraPrevia,
-          maestriaId: maestriaId,
-          modalidad: modalidad,
-          estado: 'Activo',
-          fechaIngreso: fechaActual
-        };
-
-        // Guardar con PosfaceDB (Firestore + LocalStorage)
-        if (window.PosfaceDB && typeof window.PosfaceDB.addEstudiante === 'function') {
-          await window.PosfaceDB.addEstudiante(nuevoEstudiante);
-        } else {
-          lista.unshift(nuevoEstudiante);
-          localStorage.setItem('posface_estudiantes_data', JSON.stringify(lista));
-        }
-
-        // Obtener nombre del programa
-        const optSeleccionada = selectMaestria.options[selectMaestria.selectedIndex]?.textContent || maestriaId;
-
-        // Llenar datos del comprobante
-        document.getElementById('recNumeroSolicitud').textContent = folioSolicitud;
-        document.getElementById('recNombreCompleto').textContent = `${nombres} ${apellidos}`;
-        document.getElementById('recDni').textContent = dni;
-        document.getElementById('recCuenta').textContent = cuenta || 'Pendiente (Graduado Externo / Asignación en Admisión)';
-        document.getElementById('recPrograma').textContent = optSeleccionada;
-        document.getElementById('recModalidad').textContent = modalidad;
-        document.getElementById('recProcedencia').textContent = `${ciudad}, ${departamento}`;
-        document.getElementById('recUniversidad').textContent = universidad;
-        document.getElementById('recIndice').textContent = `${indice.toFixed(2)}%`;
-
-        const recTitulo = document.getElementById('recTituloValidado');
-        if (recTitulo) {
-          if (isUnah || tituloValidado === 'Exento') {
-            recTitulo.innerHTML = '<span style="color: #15803d; font-weight: 700;">✓ Emisión Directa UNAH (Exento)</span>';
-          } else if (tituloValidado === 'Si') {
-            recTitulo.innerHTML = '<span style="color: #15803d; font-weight: 700;">✓ Título Incorporado por UNAH (DES)</span>';
-          } else if (tituloValidado === 'En Tramite') {
-            recTitulo.innerHTML = '<span style="color: #b45309; font-weight: 700;">⏳ En Trámite de Incorporación UNAH</span>';
+          // Verificar duplicados en Firestore (y respaldo local)
+          let dupFound = null;
+          if (window.PosfaceDB && typeof window.PosfaceDB.checkDuplicateEstudiante === 'function') {
+            dupFound = await window.PosfaceDB.checkDuplicateEstudiante(dni, cuenta);
           } else {
-            recTitulo.innerHTML = '<span style="color: #dc2626; font-weight: 700;">⚠️ Título Pendiente de Incorporación</span>';
+            let listaLocal = [];
+            try {
+              const raw = localStorage.getItem('posface_estudiantes_data');
+              listaLocal = raw ? JSON.parse(raw) : [];
+            } catch (err) {
+              listaLocal = [];
+            }
+            if (cuenta && listaLocal.some(item => item.cuentaUNAH && item.cuentaUNAH.toLowerCase() === cuenta.toLowerCase())) {
+              dupFound = { field: 'CUENTA' };
+            } else if (listaLocal.some(item => item.dni && item.dni.replace(/\D/g, '') === dni.replace(/\D/g, ''))) {
+              dupFound = { field: 'DNI' };
+            }
+          }
+
+          if (dupFound) {
+            if (dupFound.field === 'CUENTA') {
+              showPortalToast('El Número de Cuenta UNAH ya se encuentra registrado en el sistema', 'danger');
+            } else {
+              showPortalToast('El DNI ingresado ya tiene una solicitud o inscripción activa en POSFACE', 'warning');
+            }
+            return;
+          }
+
+          // Generar ID único global (evita sobrescritura de documentos EST-01 entre dispositivos)
+          const nuevoId = (window.PosfaceDB && typeof window.PosfaceDB.generateEstudianteId === 'function')
+            ? window.PosfaceDB.generateEstudianteId()
+            : `EST-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+          const folioSolicitud = `ASP-2026-${String(Math.floor(1000 + Math.random() * 9000))}`;
+          const fechaActual = new Date().toLocaleDateString('es-HN', { year: 'numeric', month: '2-digit', day: '2-digit' });
+
+          const nuevoEstudiante = {
+            id: nuevoId,
+            folio: folioSolicitud,
+            cuentaUNAH: cuenta || 'Pendiente',
+            dni: dni,
+            nombres: nombres,
+            apellidos: apellidos,
+            correoInstitucional: correo,
+            telefono: telefono,
+            departamento: departamento,
+            ciudad: ciudad,
+            universidadProcedencia: universidad,
+            tituloValidadoUNAH: tituloValidado,
+            indicePregrado: indice,
+            carreraPregrado: carreraPrevia,
+            maestriaId: maestriaId,
+            modalidad: modalidad,
+            estado: 'Activo',
+            fechaIngreso: fechaActual,
+            createdAt: new Date().toISOString()
+          };
+
+          // Guardar con PosfaceDB (Firestore + LocalStorage)
+          if (window.PosfaceDB && typeof window.PosfaceDB.addEstudiante === 'function') {
+            await window.PosfaceDB.addEstudiante(nuevoEstudiante);
+          } else {
+            let lista = [];
+            try {
+              const raw = localStorage.getItem('posface_estudiantes_data');
+              lista = raw ? JSON.parse(raw) : [];
+            } catch (e) { lista = []; }
+            lista.unshift(nuevoEstudiante);
+            localStorage.setItem('posface_estudiantes_data', JSON.stringify(lista));
+          }
+
+          // Obtener nombre del programa
+          const optSeleccionada = selectMaestria.options[selectMaestria.selectedIndex]?.textContent || maestriaId;
+
+          // Llenar datos del comprobante
+          document.getElementById('recNumeroSolicitud').textContent = folioSolicitud;
+          document.getElementById('recNombreCompleto').textContent = `${nombres} ${apellidos}`;
+          document.getElementById('recDni').textContent = dni;
+          document.getElementById('recCuenta').textContent = cuenta || 'Pendiente (Graduado Externo / Asignación en Admisión)';
+          document.getElementById('recPrograma').textContent = optSeleccionada;
+          document.getElementById('recModalidad').textContent = modalidad;
+          document.getElementById('recProcedencia').textContent = `${ciudad}, ${departamento}`;
+          document.getElementById('recUniversidad').textContent = universidad;
+          document.getElementById('recIndice').textContent = `${indice.toFixed(2)}%`;
+
+          const recTitulo = document.getElementById('recTituloValidado');
+          if (recTitulo) {
+            if (isUnah || tituloValidado === 'Exento') {
+              recTitulo.innerHTML = '<span style="color: #15803d; font-weight: 700;">✓ Emisión Directa UNAH (Exento)</span>';
+            } else if (tituloValidado === 'Si') {
+              recTitulo.innerHTML = '<span style="color: #15803d; font-weight: 700;">✓ Título Incorporado por UNAH (DES)</span>';
+            } else if (tituloValidado === 'En Tramite') {
+              recTitulo.innerHTML = '<span style="color: #b45309; font-weight: 700;">⏳ En Trámite de Incorporación UNAH</span>';
+            } else {
+              recTitulo.innerHTML = '<span style="color: #dc2626; font-weight: 700;">⚠️ Título Pendiente de Incorporación</span>';
+            }
+          }
+
+          const estNormativo = document.getElementById('recEstadoNormativo');
+          if (indice >= 70) {
+            estNormativo.innerHTML = `<span style="color: #15803d;">✓ Cumple requisito normativo (&ge; 70.00%)</span>`;
+          } else {
+            estNormativo.innerHTML = `<span style="color: #dc2626;">✕ No cumple requisito normativo (&lt; 70.00%)</span>`;
+          }
+          document.getElementById('recFecha').textContent = new Date().toLocaleString('es-HN');
+
+          // Mostrar pantalla de comprobante
+          formCard.style.display = 'none';
+          portalBanner.style.display = 'none';
+          receiptContainer.style.display = 'block';
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+
+          showPortalToast('¡Inscripción registrada con éxito en POSFACE!', 'success');
+        } catch (err) {
+          console.error('Error al registrar inscripción:', err);
+          showPortalToast(err.message || 'Ocurrió un error al registrar tu inscripción. Intenta nuevamente.', 'danger');
+        } finally {
+          if (btnEnviar) {
+            btnEnviar.disabled = false;
+            btnEnviar.style.opacity = '';
           }
         }
-
-        const estNormativo = document.getElementById('recEstadoNormativo');
-        if (indice >= 70) {
-          estNormativo.innerHTML = `<span style="color: #15803d;">✓ Cumple requisito normativo (&ge; 70.00%)</span>`;
-        } else {
-          estNormativo.innerHTML = `<span style="color: #dc2626;">✕ No cumple requisito normativo (&lt; 70.00%)</span>`;
-        }
-        document.getElementById('recFecha').textContent = new Date().toLocaleString('es-HN');
-
-        // Mostrar pantalla de comprobante
-        formCard.style.display = 'none';
-        portalBanner.style.display = 'none';
-        receiptContainer.style.display = 'block';
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-
-        showPortalToast('¡Inscripción registrada con éxito en POSFACE!', 'success');
       });
 
       // Imprimir comprobante oficial
