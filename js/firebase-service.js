@@ -955,6 +955,19 @@
         throw new Error("No puede inscribirse: El índice académico debe ser de al menos 70.00% mínimo.");
       }
 
+      // Validar campos obligatorios de contacto (correo y teléfono)
+      const correoClean = (estudiante.correoInstitucional || '').trim();
+      const telClean = (estudiante.telefono || '').trim();
+      const telDigits = telClean.replace(/\D/g, '');
+      if (!correoClean || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoClean)) {
+        throw new Error("El correo electrónico es obligatorio y debe tener un formato válido.");
+      }
+      if (!telClean || telDigits.length < 8) {
+        throw new Error("El número de teléfono es obligatorio y debe contener al menos 8 dígitos.");
+      }
+      estudiante.correoInstitucional = correoClean;
+      estudiante.telefono = telClean;
+
       // Limpiar campos no requeridos para pre-inscripción
       delete estudiante.tituloTesis;
       delete estudiante.tutorTesis;
@@ -1009,7 +1022,7 @@
         window.dispatchEvent(new CustomEvent('posface_estudiante_agregado', { detail: estudiante }));
       } catch (e) { }
 
-      // Registrar en Bitácora con máximo detalle institucional
+      // Registrar en Bitácora con máximo detalle institucional (incluyendo correo y teléfono)
       try {
         const nombreCompleto = `${estudiante.nombres || estudiante.nombre || ''} ${estudiante.apellidos || ''}`.trim() || 'Aspirante sin nombre';
         const docIdentidad = estudiante.dni || estudiante.identidad || 'Sin DNI';
@@ -1017,7 +1030,9 @@
         const progId = estudiante.maestriaId || 'Programa General';
         const mod = estudiante.modalidad || 'Presencial';
         const folioSol = estudiante.folio || estudiante.id || 'N/A';
-        const detalleInscripcion = `Aspirante inscrito: ${nombreCompleto} | DNI: ${docIdentidad} | Cuenta: ${ctaUNAH} | Programa: ${progId} | Modalidad: ${mod} | Folio: ${folioSol}`;
+        const correoLog = estudiante.correoInstitucional || 'Sin correo';
+        const telLog = estudiante.telefono || 'Sin teléfono';
+        const detalleInscripcion = `Aspirante inscrito: ${nombreCompleto} | DNI: ${docIdentidad} | Correo: ${correoLog} | Teléfono: ${telLog} | Cuenta: ${ctaUNAH} | Programa: ${progId} | Modalidad: ${mod} | Folio: ${folioSol}`;
         await this.logActivity("Inscripción de Aspirante", detalleInscripcion);
       } catch (e) { }
 
@@ -1030,8 +1045,19 @@
         throw new Error("El índice académico debe ser de al menos 70.00% mínimo.");
       }
 
+      const correoClean = (updatedData.correoInstitucional || '').trim();
+      const telClean = (updatedData.telefono || '').trim();
+      if (!correoClean || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoClean)) {
+        throw new Error("El correo electrónico es obligatorio y debe tener un formato válido.");
+      }
+      if (!telClean || telClean.replace(/\D/g, '').length < 8) {
+        throw new Error("El número de teléfono es obligatorio y debe contener al menos 8 dígitos.");
+      }
+
       const payload = {
         ...updatedData,
+        correoInstitucional: correoClean,
+        telefono: telClean,
         id: estId,
         recuperadoDeBitacora: false,
         fechaActualizacion: new Date().toISOString()
@@ -1065,7 +1091,7 @@
         const cta = payload.cuentaUNAH || 'Pendiente';
         await this.logActivity(
           "Edición de Expediente",
-          `Expediente actualizado: ${nom} | DNI: ${doc} | Cuenta: ${cta} | Programa: ${prog} | ID: ${estId}`
+          `Expediente actualizado: ${nom} | DNI: ${doc} | Correo: ${correoClean} | Teléfono: ${telClean} | Cuenta: ${cta} | Programa: ${prog} | ID: ${estId}`
         );
       } catch (e) { }
 

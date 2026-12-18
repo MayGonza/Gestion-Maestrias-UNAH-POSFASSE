@@ -478,7 +478,7 @@
 
             <div class="form-group">
               <label class="form-label" for="aspTelefono">Teléfono Celular / WhatsApp *</label>
-              <input type="text" class="form-input" id="aspTelefono" placeholder="+504 9999-9999" required>
+              <input type="tel" class="form-input" id="aspTelefono" placeholder="+504 9999-9999" minlength="8" required>
             </div>
 
             <!-- PROCEDENCIA GEOGRÁFICA -->
@@ -719,6 +719,14 @@
           <span class="receipt-val" id="recCuenta">--</span>
         </div>
         <div class="receipt-row">
+          <span class="receipt-lbl">Correo Electrónico:</span>
+          <span class="receipt-val" id="recCorreo">--</span>
+        </div>
+        <div class="receipt-row">
+          <span class="receipt-lbl">Teléfono / WhatsApp:</span>
+          <span class="receipt-val" id="recTelefono">--</span>
+        </div>
+        <div class="receipt-row">
           <span class="receipt-lbl">Programa Solicitado:</span>
           <span class="receipt-val" id="recPrograma">--</span>
         </div>
@@ -797,9 +805,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-config.js?v=4.0"></script>
-  <script src="js/firebase-service.js?v=4.0"></script>
-  <script src="js/mock-data.js?v=4.0"></script>
+  <script src="js/firebase-config.js?v=4.2"></script>
+  <script src="js/firebase-service.js?v=4.2"></script>
+  <script src="js/mock-data.js?v=4.2"></script>
 
   <script>
     document.addEventListener('DOMContentLoaded', () => {
@@ -911,9 +919,21 @@
         const modalidad = selectModalidad.value;
         const indice = parseFloat(indiceRaw);
 
-        // Validar campos obligatorios
-        if (!dni || !nombres || !apellidos || !correo || !departamento || !universidad || !carreraPrevia || !maestriaId || isNaN(indice)) {
-          showPortalToast('Por favor completa todos los campos obligatorios del formulario', 'danger');
+        // Validar campos obligatorios (incluyendo correo electrónico y teléfono)
+        if (!dni || !nombres || !apellidos || !correo || !telefono || !departamento || !universidad || !carreraPrevia || !maestriaId || isNaN(indice)) {
+          showPortalToast('Por favor completa todos los campos obligatorios (incluyendo Correo Electrónico y Teléfono)', 'danger');
+          return;
+        }
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+          showPortalToast('Por favor ingresa un correo electrónico válido (ej. nombre@correo.com)', 'danger');
+          document.getElementById('aspCorreo')?.focus();
+          return;
+        }
+
+        if (telefono.replace(/\D/g, '').length < 8) {
+          showPortalToast('Por favor ingresa un número de teléfono válido (mínimo 8 dígitos)', 'danger');
+          document.getElementById('aspTelefono')?.focus();
           return;
         }
 
@@ -1013,6 +1033,10 @@
           document.getElementById('recNombreCompleto').textContent = `${nombres} ${apellidos}`;
           document.getElementById('recDni').textContent = dni;
           document.getElementById('recCuenta').textContent = cuenta || 'Pendiente (Graduado Externo / Asignación en Admisión)';
+          const recCorreoEl = document.getElementById('recCorreo');
+          if (recCorreoEl) recCorreoEl.textContent = correo;
+          const recTelEl = document.getElementById('recTelefono');
+          if (recTelEl) recTelEl.textContent = telefono;
           document.getElementById('recPrograma').textContent = optSeleccionada;
           document.getElementById('recModalidad').textContent = modalidad;
           document.getElementById('recProcedencia').textContent = `${ciudad}, ${departamento}`;

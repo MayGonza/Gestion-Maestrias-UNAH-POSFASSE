@@ -20,7 +20,7 @@
     rel="stylesheet">
 
   <!-- Estilos del Sistema Institucional -->
-  <link rel="stylesheet" href="css/styles.css?v=4.1">
+  <link rel="stylesheet" href="css/styles.css?v=4.2">
 </head>
 
 <body class="not-logged-in">
@@ -608,7 +608,7 @@
                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
               </svg>
               <input type="text" id="inputBusquedaEstudiante"
-                placeholder="Buscar por Cuenta UNAH, DNI, Nombre o Universidad de Procedencia...">
+                placeholder="Buscar por Cuenta UNAH, DNI, Nombre, Correo, Teléfono o Universidad...">
             </div>
 
             <div class="filter-group">
@@ -646,6 +646,7 @@
                 <tr>
                   <th>No. Cuenta UNAH</th>
                   <th>Estudiante</th>
+                  <th>Contacto (Correo / Teléfono)</th>
                   <th>DNI / Identidad</th>
                   <th>Universidad de Procedencia</th>
                   <th>Índice Pregrado</th>
@@ -1129,7 +1130,7 @@
 
             <div class="form-group">
               <label class="form-label" for="nuevoEstTelefono">Teléfono Celular / WhatsApp *</label>
-              <input type="text" class="form-input" id="nuevoEstTelefono" placeholder="+504 9999-9999" required>
+              <input type="tel" class="form-input" id="nuevoEstTelefono" placeholder="+504 9999-9999" minlength="8" required>
             </div>
 
             <!-- PROCEDENCIA GEOGRÁFICA -->
@@ -1394,13 +1395,13 @@
             </div>
 
             <div class="form-group">
-              <label class="form-label" for="editEstCorreo">Correo Electrónico</label>
-              <input type="email" class="form-input" id="editEstCorreo" placeholder="ej. aspirante@correo.com">
+              <label class="form-label" for="editEstCorreo">Correo Electrónico *</label>
+              <input type="email" class="form-input" id="editEstCorreo" placeholder="ej. aspirante@correo.com" required>
             </div>
 
             <div class="form-group">
-              <label class="form-label" for="editEstTelefono">Teléfono Celular / WhatsApp</label>
-              <input type="text" class="form-input" id="editEstTelefono" placeholder="+504 9999-9999">
+              <label class="form-label" for="editEstTelefono">Teléfono Celular / WhatsApp *</label>
+              <input type="tel" class="form-input" id="editEstTelefono" placeholder="+504 9999-9999" minlength="8" required>
             </div>
 
             <div class="form-group">
@@ -1799,13 +1800,13 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 
   <!-- Módulos de Configuración y Servicios Firebase POSFACE -->
-  <script src="js/firebase-config.js?v=4.1"></script>
-  <script src="js/firebase-service.js?v=4.1"></script>
+  <script src="js/firebase-config.js?v=4.2"></script>
+  <script src="js/firebase-service.js?v=4.2"></script>
 
   <!-- Datos y Lógica de la Aplicación -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <script src="js/mock-data.js?v=4.1"></script>
-  <script src="js/app.js?v=4.1"></script>
+  <script src="js/mock-data.js?v=4.2"></script>
+  <script src="js/app.js?v=4.2"></script>
 </body>
 
 </html>

@@ -602,7 +602,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (contador) contador.textContent = `${lista.length} estudiantes registrados`;
 
     if (lista.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; padding: 36px; color: var(--text-muted);">
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align: center; padding: 36px; color: var(--text-muted);">
         No se encontraron estudiantes registrados con los criterios seleccionados.
       </td></tr>`;
       return;
@@ -616,6 +616,9 @@ document.addEventListener('DOMContentLoaded', () => {
       // Identificar categoría de universidad para styling
       const uniName = (est.universidadProcedencia || 'Por confirmar').replace(/\s*\(Recuperado de Bitácora\)/gi, '').trim() || 'Por confirmar';
       const correoDisplay = (est.correoInstitucional || 'Por confirmar').replace(/\s*\(Recuperado de Bitácora\)/gi, '').trim() || 'Por confirmar';
+      const telDisplay = (est.telefono || 'Por confirmar').replace(/\s*\(Recuperado de Bitácora\)/gi, '').trim() || 'Por confirmar';
+      const correoValido = correoDisplay.includes('@');
+      const telValido = telDisplay.replace(/\D/g, '').length >= 8;
       const carreraDisplay = (est.carreraPregrado || 'Por confirmar').replace(/\s*\(Recuperado de Bitácora\)/gi, '').trim() || 'Por confirmar';
       let uniBadgeClass = 'badge-universidad';
       if (uniName.includes('UNAH')) {
@@ -640,6 +643,14 @@ document.addEventListener('DOMContentLoaded', () => {
         ? `<span class="cuenta-unah-tag" title="Copiar No. de Cuenta UNAH" style="cursor: pointer;">${est.cuentaUNAH}</span>`
         : `<span class="badge" style="background: #f1f5f9; color: #64748b; font-size: 0.72rem; border: 1px dashed #cbd5e1; font-weight: 500;" title="Aspirante sin número de cuenta UNAH previo (procedencia externa)">Pendiente</span>`;
 
+      const correoHtml = correoValido
+        ? `<a href="mailto:${correoDisplay}" style="color: var(--unah-navy); text-decoration: none; font-weight: 600; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 4px;" title="Enviar correo a ${correoDisplay}">✉️ ${correoDisplay}</a>`
+        : `<span style="color: #b45309; font-size: 0.74rem; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;" title="Correo pendiente — clic en Editar para completar">✉️ Por confirmar</span>`;
+
+      const telHtml = telValido
+        ? `<a href="tel:${telDisplay.replace(/\s+/g, '')}" style="color: #047857; text-decoration: none; font-weight: 600; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 4px; margin-top: 3px;" title="Llamar o contactar al ${telDisplay}">📞 ${telDisplay}</a>`
+        : `<span style="color: #b45309; font-size: 0.74rem; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; margin-top: 3px;" title="Teléfono pendiente — clic en Editar para completar">📞 Por confirmar</span>`;
+
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td>
@@ -651,10 +662,15 @@ document.addEventListener('DOMContentLoaded', () => {
             <div>
               <div class="student-name">${est.nombres} ${est.apellidos}</div>
               <div class="student-email">
-                ${correoDisplay}
-                ${(est.ciudad || est.departamento) && (est.ciudad !== 'Por confirmar' || est.departamento !== 'Por confirmar') ? `<span style="color: var(--text-muted); font-size: 0.72rem; margin-left: 4px;" title="Procedencia: ${est.ciudad ? est.ciudad + ', ' : ''}${est.departamento || ''}">📍 ${est.ciudad !== 'Por confirmar' ? est.ciudad : est.departamento}</span>` : ''}
+                ${(est.ciudad || est.departamento) && (est.ciudad !== 'Por confirmar' || est.departamento !== 'Por confirmar') ? `<span style="color: var(--text-muted); font-size: 0.74rem;" title="Procedencia: ${est.ciudad ? est.ciudad + ', ' : ''}${est.departamento || ''}">📍 ${est.ciudad !== 'Por confirmar' ? est.ciudad : est.departamento}</span>` : `<span style="color: var(--text-muted); font-size: 0.72rem;">Folio: ${est.folio || est.id}</span>`}
               </div>
             </div>
+          </div>
+        </td>
+        <td style="white-space: nowrap;">
+          <div style="display: flex; flex-direction: column;">
+            ${correoHtml}
+            ${telHtml}
           </div>
         </td>
         <td style="font-size: 0.8rem; color: var(--text-muted); font-family: monospace;">${est.dni}</td>
@@ -772,7 +788,8 @@ document.addEventListener('DOMContentLoaded', () => {
         item.dni.toLowerCase().includes(q) ||
         item.nombres.toLowerCase().includes(q) ||
         item.apellidos.toLowerCase().includes(q) ||
-        item.correoInstitucional.toLowerCase().includes(q) ||
+        (item.correoInstitucional && item.correoInstitucional.toLowerCase().includes(q)) ||
+        (item.telefono && item.telefono.toLowerCase().includes(q)) ||
         (item.universidadProcedencia && item.universidadProcedencia.toLowerCase().includes(q)) ||
         (item.departamento && item.departamento.toLowerCase().includes(q)) ||
         (item.ciudad && item.ciudad.toLowerCase().includes(q));
@@ -1138,8 +1155,20 @@ document.addEventListener('DOMContentLoaded', () => {
       const isUnah = universidad.toLowerCase().includes('unah -') || universidad.toLowerCase() === 'unah';
       const tituloValidado = isUnah ? 'Exento' : (selectNuevoEstTituloValidado?.value || 'Si');
 
-      if (!dni || !nombres || !apellidos || !maestriaId || !universidad || !departamento || isNaN(indice)) {
-        showToast('Por favor completa todos los campos requeridos (incluyendo Departamento, Universidad e Índice de Pregrado)', 'warning');
+      if (!dni || !nombres || !apellidos || !correo || !telefono || !maestriaId || !universidad || !departamento || isNaN(indice)) {
+        showToast('Por favor completa todos los campos requeridos (incluyendo Correo Electrónico, Teléfono, Departamento, Universidad e Índice)', 'warning');
+        return;
+      }
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+        showToast('El correo electrónico es obligatorio y debe tener un formato válido', 'danger');
+        document.getElementById('nuevoEstCorreo')?.focus();
+        return;
+      }
+
+      if (telefono.replace(/\D/g, '').length < 8) {
+        showToast('El número de teléfono es obligatorio y debe contener al menos 8 dígitos', 'danger');
+        document.getElementById('nuevoEstTelefono')?.focus();
         return;
       }
 
@@ -1177,8 +1206,8 @@ document.addEventListener('DOMContentLoaded', () => {
         dni: dni,
         nombres: nombres,
         apellidos: apellidos,
-        correoInstitucional: correo || `${nombres.toLowerCase().replace(/\s+/g, '.')}.${apellidos.toLowerCase().replace(/\s+/g, '.')}@unah.hn`,
-        telefono: telefono || '+504 9000-0000',
+        correoInstitucional: correo,
+        telefono: telefono,
         departamento: departamento,
         ciudad: ciudad,
         universidadProcedencia: universidad,
@@ -1327,8 +1356,20 @@ document.addEventListener('DOMContentLoaded', () => {
       const modalidad = (document.getElementById('editEstModalidad')?.value || 'Presencial').trim();
       const estado = (document.getElementById('editEstEstado')?.value || 'Activo').trim();
 
-      if (!dni || !nombres || !apellidos || !maestriaId || isNaN(indice)) {
-        showToast('Por favor completa los campos obligatorios (DNI, Nombres, Apellidos, Programa e Índice)', 'warning');
+      if (!dni || !nombres || !apellidos || !correo || !telefono || !maestriaId || isNaN(indice)) {
+        showToast('Por favor completa los campos obligatorios (DNI, Nombres, Apellidos, Correo Electrónico, Teléfono, Programa e Índice)', 'warning');
+        return;
+      }
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+        showToast('El correo electrónico es obligatorio y debe tener un formato válido', 'danger');
+        document.getElementById('editEstCorreo')?.focus();
+        return;
+      }
+
+      if (telefono.replace(/\D/g, '').length < 8) {
+        showToast('El número de teléfono es obligatorio y debe contener al menos 8 dígitos', 'danger');
+        document.getElementById('editEstTelefono')?.focus();
         return;
       }
 
@@ -1362,8 +1403,8 @@ document.addEventListener('DOMContentLoaded', () => {
           dni: dni,
           nombres: nombres,
           apellidos: apellidos,
-          correoInstitucional: correo || 'Por confirmar',
-          telefono: telefono || 'Pendiente',
+          correoInstitucional: correo,
+          telefono: telefono,
           departamento: departamento || 'Por confirmar',
           ciudad: ciudad || 'Por confirmar',
           universidadProcedencia: universidad || 'Por confirmar',
